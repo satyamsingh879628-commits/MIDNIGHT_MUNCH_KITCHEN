@@ -37,6 +37,29 @@ app.post('/webhooks/razorpay',express.raw({type:'application/json',limit:'128kb'
 });
 app.use('/api',rateLimit({windowMs:60000,limit:30,standardHeaders:true,legacyHeaders:false}));
 app.use('/api',express.json({limit:'8kb'}));
+
+const orderNames=['','Chai','Bun Makkhan','Egg Fry','Sandwich','Egg Sandwich','Plain Maggi','Veg Spicy Maggi','Veg Maggi','Fried Rice','Dal Chawal','Egg Curry'];
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const states=['pending','confirmed','preparing','out_for_delivery','delivered','cancelled'];
+app.post('/api/local-orders',rateLimit({windowMs:60000,limit:5}),async(req,res)=>{
+ if(!db)return res.sendStatus(503);
+ const b=req.body||{}, {id,items,name,phone,address,locationLink='',delivery,notes='',payment}=b;
+ const valid=(v,min,max)=>typeof v==='string'&&v.trim().length>=min&&v.length<=max;
+ if(!uuid.test(id||'')||!valid(name,1,100)||!valid(phone,10,10)||!/^[6-9][0-9]{9}$/.test(phone)||!valid(address,1,500)||!valid(notes,0,500)||!valid(locationLink,0,1000)||!['Home delivery','Pickup'].includes(delivery)||!['cod','upi'].includes(payment)||!Array.isArray(items)||items.length<1||items.length>11)return res.status(400).json({error:'invalid_order'});
+ if(locationLink){try{const u=new URL(locationLink);if(!['https:','http:'].includes(u.protocol))throw Error();}catch{return res.status(400).json({error:'invalid_location'});}}
+ let amount=0;const seen=new Set(),clean=[];
+ for(const i of items){if(!i||!Number.isInteger(i.id)||i.id<1||i.id>11||seen.has(i.id)||!Number.isInteger(i.quantity)||i.quantity<1||i.quantity>10)return res.status(400).json({error:'invalid_items'});seen.add(i.id);amount+=prices[i.id]*i.quantity*100;clean.push({id:i.id,name:orderNames[i.id],quantity:i.quantity,price:prices[i.id]});}
+ const details={name:name.trim(),phone,address:address.trim(),locationLink,delivery,notes,payment};
+ try{const q=await db.query("INSERT INTO munch_local_orders(id,items,amount,details) VALUES($1,$2,$3,$4) ON CONFLICT(id) DO NOTHING RETURNING id,amount",[id,JSON.stringify(clean),amount,JSON.stringify(details)]);
+ if(!q.rowCount){const old=await db.query('SELECT id,amount FROM munch_local_orders WHERE id=$1 AND items=$2::jsonb AND details=$3::jsonb',[id,JSON.stringify(clean),JSON.stringify(details)]);if(!old.rowCount)return res.sendStatus(409);}
+ res.status(201).json({id,amount,status:'pending'});
+ }catch{return res.status(503).json({error:'storage_unavailable'});}
+});
+const adminLimit=rateLimit({windowMs:60000,limit:20});
+function admin(req,res,next){res.set('Cache-Control','no-store');const secret=env.ADMIN_PASSWORD;if(!secret||secret.length<24)return res.sendStatus(503);const supplied=req.get('Authorization')||'';const expected='Bearer '+secret;const digest=x=>createHmac('sha256',secret).update(x).digest();if(!timingSafeEqual(digest(supplied),digest(expected)))return res.sendStatus(401);if(!db)return res.sendStatus(503);next();}
+app.get('/api/admin/orders',adminLimit,admin,async(req,res)=>{try{const q=await db.query('SELECT * FROM munch_local_orders ORDER BY created_at DESC LIMIT 200');res.json(q.rows);}catch{res.sendStatus(503);}});
+app.post('/api/admin/orders/:id',adminLimit,admin,async(req,res)=>{const {status,paymentStatus}=req.body||{};if(!uuid.test(req.params.id)||!states.includes(status)||!['unverified','paid','unpaid'].includes(paymentStatus))return res.sendStatus(400);try{const q=await db.query('UPDATE munch_local_orders SET status=$1,payment_status=$2 WHERE id=$3 RETURNING id',[status,paymentStatus,req.params.id]);res.sendStatus(q.rowCount?200:404);}catch{res.sendStatus(503);}});
+
 app.use('/api',(req,res,next)=>ready?next():res.status(503).json({error:'configuration_required'}));
 app.post('/api/orders',rateLimit({windowMs:60000,limit:5}),async(req,res)=>{
  const items=req.body?.items;
