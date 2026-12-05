@@ -7,12 +7,18 @@ const app=express();
 const env=process.env;
 const required=['DATABASE_URL','RAZORPAY_KEY_ID','RAZORPAY_KEY_SECRET','RAZORPAY_WEBHOOK_SECRET'];
 const ready=required.every(k=>Boolean(env[k])) && env.RAZORPAY_KEY_ID.startsWith('rzp_test_');
-const db=ready?new Pool({connectionString:env.DATABASE_URL,max:4,connectionTimeoutMillis:10000}):null;
+const db=env.DATABASE_URL?new Pool({connectionString:env.DATABASE_URL,max:4,connectionTimeoutMillis:10000}):null;
 const prices=[0,20,45,30,45,50,39,49,49,79,79,109];
 app.disable('x-powered-by');
 app.set('trust proxy',1);
 app.use(helmet());
 app.use(cors({origin:env.FRONTEND_URL||'https://satyamsingh879628-commits.github.io',methods:['GET','POST']}));
+app.get('/health/db',rateLimit({windowMs:60000,limit:10}),async(req,res)=>{
+ res.set('Cache-Control','no-store');
+ if(!db)return res.status(503).json({database:'not_configured'});
+ try{await db.query('SELECT 1 FROM munch_orders LIMIT 1');return res.json({database:'connected',orders_table:'accessible'});}
+ catch{return res.status(503).json({database:'check_failed'});}
+});
 app.get('/health',async(req,res)=>{if(!ready)return res.status(503).json({status:'configuration_required'});try{await db.query('SELECT 1 FROM munch_orders LIMIT 1');res.json({status:'ready',mode:'test'});}catch{res.status(503).json({status:'database_unavailable'});}});
 function verify(raw,sig){if(typeof sig!=='string'||!/^[a-f0-9]{64}$/i.test(sig))return false;return timingSafeEqual(Buffer.from(sig,'hex'),createHmac('sha256',env.RAZORPAY_WEBHOOK_SECRET).update(raw).digest());}
 async function razor(path,body){const response=await fetch('https://api.razorpay.com/v1/'+path,{method:body?'POST':'GET',headers:{Authorization:'Basic '+Buffer.from(env.RAZORPAY_KEY_ID+':'+env.RAZORPAY_KEY_SECRET).toString('base64'),'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(15000)});if(!response.ok)throw new Error('gateway_request_failed');return response.json();}
