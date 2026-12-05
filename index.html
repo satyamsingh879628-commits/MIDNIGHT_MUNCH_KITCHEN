@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#35110f">
+<title>Midnight Munch Kitchen | Digital Menu</title>
+<style>
+:root{--wine:#35110f;--red:#8f241c;--gold:#f5bd35;--cream:#fff8e9;--ink:#261816;--muted:#76645c}
+*{box-sizing:border-box}body{margin:0;background:#f5eee3;color:var(--ink);font-family:Arial,Helvetica,sans-serif}
+header{background:linear-gradient(135deg,#27100f,#632018);color:white;padding:28px 18px 24px;text-align:center;border-bottom:5px solid var(--gold)}
+.logo{font-size:12px;letter-spacing:3px;color:#ffd66d;font-weight:700}.brand{font-family:Georgia,serif;font-size:clamp(30px,8vw,48px);font-weight:900;line-height:1.03;margin:10px 0}.tag{font-size:14px;color:#f8e9d3;margin:8px 0}.location{font-size:12px;color:#f4d9b1;line-height:1.5}
+.wrap{max-width:760px;margin:auto;padding:16px}.notice{background:#fff;border:1px solid #ead8b6;border-radius:14px;padding:12px 14px;margin:0 0 16px;font-size:13px;line-height:1.5}
+h2{font-family:Georgia,serif;color:var(--wine);font-size:23px;margin:22px 0 10px}
+.category{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--red);font-weight:800;margin:18px 0 8px}
+.item{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid #eee1cf;border-radius:13px;padding:12px;margin:8px 0;box-shadow:0 2px 8px #391b0d0a}
+.itemmain{flex:1;min-width:0}.name{font-weight:750;font-size:15px}.desc{font-size:11px;color:var(--muted);margin-top:4px}.price{font-weight:800;color:var(--red);white-space:nowrap}
+.add{border:0;background:var(--wine);color:white;border-radius:9px;padding:9px 12px;font-weight:700;cursor:pointer}.add:active{transform:scale(.97)}
+.cart{background:#fff;border:2px solid var(--gold);border-radius:16px;padding:15px;margin:22px 0}.cart h2{margin:0 0 10px}.empty{font-size:13px;color:var(--muted)}.cartrow{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #eee;font-size:13px}.qty{display:flex;align-items:center;gap:8px}.qty button{border:0;background:#f4e8d4;border-radius:6px;padding:4px 9px;font-weight:bold}.total{display:flex;justify-content:space-between;font-weight:900;font-size:18px;padding:13px 0}
+label{display:block;font-size:12px;font-weight:700;margin:10px 0 5px}input,textarea,select{width:100%;padding:11px;border:1px solid #d9c8b5;border-radius:9px;font:inherit;background:#fff}textarea{min-height:65px;resize:vertical}.checkout{width:100%;border:0;border-radius:11px;background:#16834b;color:white;padding:14px;font-weight:900;font-size:15px;cursor:pointer}.hint{font-size:11px;color:var(--muted);line-height:1.5;margin-top:8px}
+footer{text-align:center;background:var(--wine);color:#f7e8d3;padding:20px;font-size:12px;line-height:1.7}footer strong{color:var(--gold)}
+@media(min-width:600px){.wrap{padding:22px}.item{padding:14px}.name{font-size:16px}}
+.sticky-cart{position:fixed;z-index:20;bottom:12px;left:50%;transform:translateX(-50%);width:min(92%,520px);display:flex;justify-content:space-between;align-items:center;gap:12px;background:#27100f;color:white;padding:12px 15px;border:1px solid #dcae48;border-radius:14px;box-shadow:0 8px 28px #0004}.sticky-cart button{background:var(--gold);color:#27100f;border:0;border-radius:9px;padding:10px 14px;font-weight:900}.cart{scroll-margin-top:16px;margin-bottom:88px}.map-hint{font-size:11px;color:var(--muted);line-height:1.45;margin:5px 0 8px}.cartrow .qty button{cursor:pointer;min-width:28px}.added-toast{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:#16834b;color:#fff;padding:10px 16px;border-radius:20px;font-size:13px;font-weight:700;z-index:30;opacity:0;pointer-events:none;transition:opacity .2s}.added-toast.show{opacity:1}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">GOOD FOOD • GOOD MOOD</div>
+  <div class="brand">MIDNIGHT MUNCH<br>KITCHEN</div>
+  <div class="tag">Finally, late-night cravings solved!</div>
+  <div class="location">BBD University, Atif Nagar, near City Law College, Lucknow<br>Local delivery • Operational till 3:00 AM</div>
+</header>
+<main class="wrap">
+  <div class="notice"><strong>Welcome!</strong> Choose your favourites, add them to your cart, and send your order directly on WhatsApp. We’ll confirm availability and delivery details with you.</div>
+  <div class="category">Tea & quick bites</div>
+  <div id="menu"></div>
+  <section class="cart">
+    <h2>Your order</h2>
+    <div id="cartItems" class="empty">Your cart is empty. Add something delicious!</div>
+    <div class="total"><span>Total</span><span id="total">₹0</span></div>
+    <label for="customer">Your name *</label><input id="customer" placeholder="Enter your name" autocomplete="name">
+    <label for="phone">Your contact number *</label><input id="phone" type="tel" placeholder="10-digit mobile number" autocomplete="tel">
+    <label for="address">Hostel / PG / delivery address *</label><textarea id="address" placeholder="Hostel or PG name, building, room number and landmark"></textarea>
+    <label for="locationLink">Live location link (recommended)</label><input id="locationLink" type="url" inputmode="url" placeholder="Paste your Google Maps location-sharing link"><div class="map-hint">For accurate delivery: open Google Maps → tap your location → Share → Copy link, then paste it here. Also include hostel/PG name, room number and landmark in the address above.</div>
+    <label for="delivery">Order type</label><select id="delivery"><option>Home delivery</option><option>Pickup</option></select>
+    <label for="notes">Special instructions (optional)</label><textarea id="notes" placeholder="Any preferences or instructions?"></textarea>
+    <label for="payment">Payment method</label><select id="payment" onchange="paymentView()"><option value="cod">Pay on delivery / pickup</option><option value="upi">Online payment via BharatPe</option></select><div id="upiPanel" hidden style="text-align:center;padding:14px;background:#fff8e9;border-radius:12px;margin:12px 0"><strong>Cart subtotal: <span id="payTotal">₹0</span></strong><p class="hint">Confirm availability and final delivery charges with the kitchen before paying. Scan the QR using your UPI app and enter the confirmed amount.</p><img src="qr.jpeg" alt="BharatPe merchant payment QR" style="width:100%;max-width:300px;height:auto" onerror="this.hidden=true;document.getElementById('qrMissing').hidden=false"><p id="qrMissing" hidden>QR not available yet. Request the official QR on WhatsApp.</p><p class="hint">After payment, attach your screenshot in WhatsApp. Payment is verified manually by the kitchen.</p></div><button class="checkout" onclick="sendOrder()">SEND ORDER ON WHATSAPP</button>
+    <div class="hint">Delivery charges, if any, will be confirmed by the kitchen. Online payments are not automatically verified.</div>
+  </section>
+</main>
+<div class="sticky-cart" aria-live="polite"><span id="stickySummary">0 items · ₹0</span><button onclick="document.querySelector('.cart').scrollIntoView({behavior:'smooth'})">VIEW CART</button></div><div id="toast" class="added-toast" role="status">Added to cart</div>
+<footer><strong>MIDNIGHT MUNCH KITCHEN</strong><br>Questions or direct orders: <strong>6388914549</strong><br>Find us on Swiggy & Zomato</footer>
+<script>
+const products = [
+ {id:1,name:"Chai",price:20,desc:"A comforting cup of tea"},
+ {id:2,name:"Bun Makkhan",price:45,desc:"Soft bun with butter"},
+ {id:3,name:"Egg Fry (2 pieces)",price:30,desc:"Two pieces"},
+ {id:4,name:"Sandwich",price:45,desc:"Freshly prepared"},
+ {id:5,name:"Egg Sandwich",price:50,desc:"Sandwich with egg"},
+ {id:6,name:"Plain Maggi",price:39,desc:"Classic noodles"},
+ {id:7,name:"Veg Spicy Maggi",price:49,desc:"Spicy vegetable noodles"},
+ {id:8,name:"Veg Maggi",price:49,desc:"Vegetable noodles"},
+ {id:9,name:"Fried Rice",price:79,desc:"A filling rice meal"},
+ {id:10,name:"Dal Chawal",price:79,desc:"Dal served with rice"},
+ {id:11,name:"Egg Curry",price:109,desc:"Egg curry"}
+];
+const cart={};
+const menu=document.getElementById('menu');
+products.forEach(p=>{
+ const el=document.createElement('div');el.className='item';
+ el.innerHTML=`<div class="itemmain"><div class="name">${p.name}</div><div class="desc">${p.desc}</div></div><div class="price">₹${p.price}</div><button class="add" aria-label="Add ${p.name}" onclick="change(${p.id},1)">ADD +</button>`;
+ menu.appendChild(el);
+});
+function change(id,delta){cart[id]=(cart[id]||0)+delta;if(cart[id]<=0)delete cart[id];renderCart();if(delta>0){const t=document.getElementById('toast');t.textContent='Added '+products.find(p=>p.id===id).name+' to your cart';t.classList.add('show');clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>t.classList.remove('show'),1300);}}
+function renderCart(){
+ const host=document.getElementById('cartItems');host.innerHTML='';let total=0,has=false;
+ products.forEach(p=>{let q=cart[p.id]||0;if(!q)return;has=true;total+=q*p.price;
+ const row=document.createElement('div');row.className='cartrow';
+ row.innerHTML=`<span>${p.name}<br><small>₹${p.price} each</small></span><span class="qty"><button onclick="change(${p.id},-1)">−</button>${q}<button onclick="change(${p.id},1)">+</button><strong>₹${q*p.price}</strong></span>`;
+ host.appendChild(row);});
+ if(!has){host.className='empty';host.textContent='Your cart is empty. Add something delicious!';}
+ else host.className='';
+ document.getElementById('total').textContent='₹'+total;document.getElementById('payTotal').textContent='₹'+total;
+ const count=Object.values(cart).reduce((a,b)=>a+b,0);document.getElementById('stickySummary').textContent=count+' item'+(count===1?'':'s')+' · ₹'+total;
+}
+function paymentView(){document.getElementById('upiPanel').hidden=document.getElementById('payment').value!=='upi';}
+function sendOrder(){
+ const chosen=products.filter(p=>cart[p.id]);
+ if(!chosen.length){alert('Please add at least one item to your cart.');return;}
+ const name=document.getElementById('customer').value.trim(),phone=document.getElementById('phone').value.trim(),address=document.getElementById('address').value.trim();
+ if(!name||!phone||!address){alert('Please enter your name, contact number and delivery address.');return;}
+ if(!/^[6-9]\d{9}$/.test(phone.replace(/\D/g,''))){alert('Please enter a valid 10-digit Indian mobile number.');return;}
+ const locationLink=document.getElementById('locationLink').value.trim();if(locationLink){try{const u=new URL(locationLink);if(!['http:','https:'].includes(u.protocol))throw new Error();}catch(e){alert('Please paste a valid Google Maps / location-sharing URL, or leave it blank.');return;}}
+ const total=chosen.reduce((s,p)=>s+p.price*cart[p.id],0);
+ let msg=`Hello Midnight Munch Kitchen! I would like to place an order:\n\n`;
+ chosen.forEach(p=>msg+=`• ${p.name} x ${cart[p.id]} = ₹${p.price*cart[p.id]}\n`);
+ msg+=`\nTotal: ₹${total}\nName: ${name}\nCustomer phone: ${phone}\nAddress: ${address}\nLive location link: ${locationLink||'Not provided'}\nOrder type: ${document.getElementById('delivery').value}`;
+ const notes=document.getElementById('notes').value.trim();if(notes)msg+=`\nInstructions: ${notes}`;
+ msg+='\nPayment method: '+(document.getElementById('payment').value==='upi'?'BharatPe UPI (payment not verified; screenshot to be shared after payment)':'Pay on delivery / pickup');
+ msg+='\n\nPlease confirm availability and delivery charges.';
+ window.open('https://wa.me/916388914549?text='+encodeURIComponent(msg),'_blank');
+}
+</script>
+</body>
+</html>
