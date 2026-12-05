@@ -35,6 +35,25 @@ app.post('/webhooks/razorpay',express.raw({type:'application/json',limit:'128kb'
  return res.sendStatus(200);
  }catch{return res.sendStatus(503);}
 });
+app.get('/webhooks/whatsapp',(req,res)=>{
+ const token=env.WHATSAPP_VERIFY_TOKEN;
+ if(!token||token.length<24)return res.sendStatus(503);
+ const supplied=req.query['hub.verify_token'];
+ if(req.query['hub.mode']!=='subscribe'||typeof supplied!=='string'||typeof req.query['hub.challenge']!=='string')return res.sendStatus(403);
+ const digest=v=>createHmac('sha256',token).update(v).digest();
+ if(!timingSafeEqual(digest(token),digest(supplied)))return res.sendStatus(403);
+ res.type('text/plain').send(req.query['hub.challenge']);
+});
+app.post('/webhooks/whatsapp',express.raw({type:'application/json',limit:'256kb'}),(req,res)=>{
+ if(!env.META_APP_SECRET)return res.sendStatus(503);
+ const sig=req.get('x-hub-signature-256')||'';
+ if(!Buffer.isBuffer(req.body)||!/^sha256=[a-f0-9]{64}$/i.test(sig))return res.sendStatus(401);
+ const expected=createHmac('sha256',env.META_APP_SECRET).update(req.body).digest();
+ if(!timingSafeEqual(expected,Buffer.from(sig.slice(7),'hex')))return res.sendStatus(401);
+ try{const event=JSON.parse(req.body.toString());if(event.object!=='whatsapp_business_account')return res.sendStatus(400);}catch{return res.sendStatus(400);}
+ // Acknowledge authenticated events; processing and persistence are not enabled yet.
+ return res.sendStatus(200);
+});
 app.use('/api',rateLimit({windowMs:60000,limit:30,standardHeaders:true,legacyHeaders:false}));
 app.use('/api',express.json({limit:'8kb'}));
 
