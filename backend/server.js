@@ -55,6 +55,12 @@ app.post('/api/local-orders',rateLimit({windowMs:60000,limit:5}),async(req,res)=
  res.status(201).json({id,amount,status:'pending'});
  }catch{return res.status(503).json({error:'storage_unavailable'});}
 });
+app.get('/api/local-orders/:id/status',rateLimit({windowMs:60000,limit:15}),async(req,res)=>{
+ res.set('Cache-Control','no-store');
+ if(!uuid.test(req.params.id))return res.sendStatus(404);
+ if(!db)return res.sendStatus(503);
+ try{const q=await db.query('SELECT status,payment_status FROM munch_local_orders WHERE id=$1',[req.params.id]);if(!q.rowCount)return res.sendStatus(404);res.json(q.rows[0]);}catch{return res.sendStatus(503);}
+});
 const adminLimit=rateLimit({windowMs:60000,limit:20});
 function admin(req,res,next){res.set('Cache-Control','no-store');const secret=env.ADMIN_PASSWORD;if(!secret||secret.length<24)return res.sendStatus(503);const supplied=req.get('Authorization')||'';const expected='Bearer '+secret;const digest=x=>createHmac('sha256',secret).update(x).digest();if(!timingSafeEqual(digest(supplied),digest(expected)))return res.sendStatus(401);if(!db)return res.sendStatus(503);next();}
 app.get('/api/admin/orders',adminLimit,admin,async(req,res)=>{try{const q=await db.query('SELECT * FROM munch_local_orders ORDER BY created_at DESC LIMIT 200');res.json(q.rows);}catch{res.sendStatus(503);}});
