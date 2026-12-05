@@ -44,7 +44,7 @@ footer{text-align:center;background:var(--wine);color:#f7e8d3;padding:20px;font-
     <label for="locationLink">Live location link (recommended)</label><input id="locationLink" type="url" inputmode="url" placeholder="Paste your Google Maps location-sharing link"><div class="map-hint">For accurate delivery: open Google Maps → tap your location → Share → Copy link, then paste it here. Also include hostel/PG name, room number and landmark in the address above.</div>
     <label for="delivery">Order type</label><select id="delivery"><option>Home delivery</option><option>Pickup</option></select>
     <label for="notes">Special instructions (optional)</label><textarea id="notes" placeholder="Any preferences or instructions?"></textarea>
-    <label for="payment">Payment method</label><select id="payment" onchange="paymentView()"><option value="cod">Pay on delivery / pickup</option><option value="upi">Online payment via BharatPe</option></select><div id="upiPanel" hidden style="text-align:center;padding:14px;background:#fff8e9;border-radius:12px;margin:12px 0"><strong>Cart subtotal: <span id="payTotal">₹0</span></strong><p class="hint">Confirm availability and final delivery charges with the kitchen before paying. Scan the QR using your UPI app and enter the confirmed amount.</p><img src="qr.jpeg" alt="BharatPe merchant payment QR" style="width:100%;max-width:300px;height:auto" onerror="this.hidden=true;document.getElementById('qrMissing').hidden=false"><p id="qrMissing" hidden>QR not available yet. Request the official QR on WhatsApp.</p><p class="hint">After payment, attach your screenshot in WhatsApp. Payment is verified manually by the kitchen.</p></div><button class="checkout" onclick="sendOrder()">SEND ORDER ON WHATSAPP</button>
+    <label for="payment">Payment method</label><select id="payment" onchange="paymentView()"><option value="cod">Pay on delivery / pickup</option><option value="upi">Online payment via BharatPe</option></select><div id="upiPanel" hidden style="text-align:center;padding:14px;background:#fff8e9;border-radius:12px;margin:12px 0"><strong>Cart subtotal: <span id="payTotal">₹0</span></strong><p class="hint">Confirm availability and final delivery charges with the kitchen before paying. Scan the QR using your UPI app and enter the confirmed amount.</p><img src="qr.jpeg" alt="BharatPe merchant payment QR" style="width:100%;max-width:300px;height:auto" onerror="this.hidden=true;document.getElementById('qrMissing').hidden=false"><p id="qrMissing" hidden>QR not available yet. Request the official QR on WhatsApp.</p><p class="hint">After payment, attach your screenshot in WhatsApp. Payment is verified manually by the kitchen.</p></div><button class="checkout" onclick="sendOrder()">SAVE ORDER</button><p id="savedOrder" role="status"></p><a id="whatsappLink" hidden target="_blank" rel="noopener noreferrer"></a><p class="hint">Your order details are stored for fulfilment and shared with the kitchen via WhatsApp when you continue. Payment is verified manually.</p>
     <div class="hint">Delivery charges, if any, will be confirmed by the kitchen. Online payments are not automatically verified.</div>
   </section>
 </main>
@@ -71,7 +71,7 @@ products.forEach(p=>{
  el.innerHTML=`<div class="itemmain"><div class="name">${p.name}</div><div class="desc">${p.desc}</div></div><div class="price">₹${p.price}</div><button class="add" aria-label="Add ${p.name}" onclick="change(${p.id},1)">ADD +</button>`;
  menu.appendChild(el);
 });
-function change(id,delta){cart[id]=(cart[id]||0)+delta;if(cart[id]<=0)delete cart[id];renderCart();if(delta>0){const t=document.getElementById('toast');t.textContent='Added '+products.find(p=>p.id===id).name+' to your cart';t.classList.add('show');clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>t.classList.remove('show'),1300);}}
+function change(id,delta){if(submitting)return;cart[id]=Math.min(10,(cart[id]||0)+delta);if(cart[id]<=0)delete cart[id];renderCart();if(delta>0){const t=document.getElementById('toast');t.textContent='Added '+products.find(p=>p.id===id).name+' to your cart';t.classList.add('show');clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>t.classList.remove('show'),1300);}}
 function renderCart(){
  const host=document.getElementById('cartItems');host.innerHTML='';let total=0,has=false;
  products.forEach(p=>{let q=cart[p.id]||0;if(!q)return;has=true;total+=q*p.price;
@@ -84,7 +84,9 @@ function renderCart(){
  const count=Object.values(cart).reduce((a,b)=>a+b,0);document.getElementById('stickySummary').textContent=count+' item'+(count===1?'':'s')+' · ₹'+total;
 }
 function paymentView(){document.getElementById('upiPanel').hidden=document.getElementById('payment').value!=='upi';}
-function sendOrder(){
+let submitting=false, lastPayload='', lastId='';
+async function sendOrder(){
+ if(submitting)return;
  const chosen=products.filter(p=>cart[p.id]);
  if(!chosen.length){alert('Please add at least one item to your cart.');return;}
  const name=document.getElementById('customer').value.trim(),phone=document.getElementById('phone').value.trim(),address=document.getElementById('address').value.trim();
@@ -98,7 +100,12 @@ function sendOrder(){
  const notes=document.getElementById('notes').value.trim();if(notes)msg+=`\nInstructions: ${notes}`;
  msg+='\nPayment method: '+(document.getElementById('payment').value==='upi'?'BharatPe UPI (payment not verified; screenshot to be shared after payment)':'Pay on delivery / pickup');
  msg+='\n\nPlease confirm availability and delivery charges.';
- window.open('https://wa.me/916388914549?text='+encodeURIComponent(msg),'_blank');
+ const payload={items:chosen.map(p=>({id:p.id,quantity:cart[p.id]})),name,phone:phone.replace(/\D/g,''),address,locationLink,delivery:document.getElementById('delivery').value,notes,payment:document.getElementById('payment').value};
+ const fingerprint=JSON.stringify(payload);if(fingerprint!==lastPayload){lastPayload=fingerprint;lastId=crypto.randomUUID();}
+ const button=document.querySelector('.checkout');submitting=true;button.disabled=true;button.textContent='Saving order…';
+ try{const response=await fetch('https://midnight-munch-kitchen.onrender.com/api/local-orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...payload,id:lastId}),signal:AbortSignal.timeout(90000)});if(!response.ok)throw Error();const saved=await response.json();msg='Order ID: '+saved.id+'\n'+msg;document.getElementById('savedOrder').textContent='Order saved. Reference: '+saved.id;const link=document.getElementById('whatsappLink');link.href='https://wa.me/916388914549?text='+encodeURIComponent(msg);link.hidden=false;link.textContent='Continue to WhatsApp';}
+ catch{document.getElementById('savedOrder').textContent='Could not confirm order storage. Retry with the same details to avoid duplicates, or contact the kitchen directly.';}
+ finally{submitting=false;button.disabled=false;button.textContent='SAVE ORDER';}
 }
 </script>
 </body>
